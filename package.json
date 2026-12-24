@@ -1,0 +1,44 @@
+{
+  "name": "markpad",
+  "productName": "MarkPad",
+  "version": "0.1.0",
+  "description": "轻量 Markdown 编辑器：所见即所得、分组文件树、公众号富文本复制",
+  "main": "main.js",
+  "author": "CutePooky2015",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.markpad.editor",
+    "productName": "MarkPad",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "MarkPad",
+      "artifactName": "MarkPad-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "MarkPad-${version}-portable.${ext}"
+    }
+  }
+}

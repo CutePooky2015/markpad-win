@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarkPad</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="app">
+  <header id="toolbar">
+    <button class="tool-btn" data-cmd="open" title="打开文件 Ctrl+O">
+      <svg viewBox="0 0 24 24"><path d="M3 7.6a1.6 1.6 0 0 1 1.6-1.6h4.2l2 2h7.6A1.6 1.6 0 0 1 20 9.6v7.8a1.6 1.6 0 0 1-1.6 1.6H4.6A1.6 1.6 0 0 1 3 17.4z"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="save" title="保存 Ctrl+S">
+      <svg viewBox="0 0 24 24"><path d="M5 4.5h11.2L20 8.3v11.2H5z"/><path d="M8.5 4.5v5h7v-5"/><path d="M8.5 14.5h7v5h-7z"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tool-btn" data-cmd="toggleSidebar" title="显示/隐藏侧边栏 Ctrl+\">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M9.2 4.5v15"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tool-btn" data-cmd="undo" title="撤销 Ctrl+Z">
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="redo" title="重做 Ctrl+Shift+Z">
+      <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h4"/></svg>
+    </button>
+
+    <div class="sep"></div>
+
+    <select id="style-select" title="段落样式">
+      <option value="p">正文</option>
+      <option value="h1">标题 1</option>
+      <option value="h2">标题 2</option>
+      <option value="h3">标题 3</option>
+      <option value="blockquote">引用</option>
+      <option value="pre">代码块</option>
+    </select>
+
+    <div class="sep"></div>
+
+    <select id="font-select" title="正文字体">
+      <option value="">默认字体</option>
+      <option value='"PingFang SC","Hiragino Sans GB",sans-serif'>苹方</option>
+      <option value='"Microsoft YaHei","PingFang SC",sans-serif'>微软雅黑</option>
+      <option value='"SimSun","Songti SC",serif'>宋体</option>
+      <option value='"SimHei","Heiti SC",sans-serif'>黑体</option>
+      <option value='"FangSong","STFangsong",serif'>仿宋</option>
+      <option value='"KaiTi","Kaiti SC",serif'>楷体</option>
+      <option value='"STZhongsong","Songti SC",serif'>华文中宋</option>
+      <option value='"STXihei","Heiti SC",sans-serif'>华文细黑</option>
+      <option value='"LiSu","Baoli SC",serif'>隶书</option>
+      <option value='"YouYuan","Yuanti SC",sans-serif'>幼圆</option>
+      <option value='"Arial",Helvetica,sans-serif'>Arial</option>
+      <option value='"Helvetica Neue",Helvetica,Arial,sans-serif'>Helvetica</option>
+      <option value='"Times New Roman","Songti SC",serif'>Times New Roman</option>
+      <option value='Georgia,"Songti SC",serif'>Georgia</option>
+      <option value='Verdana,Geneva,sans-serif'>Verdana</option>
+      <option value='"Courier New",Menlo,monospace'>Courier New</option>
+      <option value='Menlo,"SF Mono",monospace'>Menlo</option>
+    </select>
+    <select id="size-select" title="正文字号"></select>
+    <button class="tool-btn text-btn" id="size-dec" title="正文字号减小一号">A−</button>
+    <button class="tool-btn text-btn" id="size-inc" title="正文字号增大一号">A+</button>
+
+    <div class="sep"></div>
+
+    <button class="tool-btn" data-cmd="bold" title="加粗 Ctrl+B">
+      <svg viewBox="0 0 24 24"><path d="M7 5h6.2a3.4 3.4 0 0 1 0 6.8H7z"/><path d="M7 11.8h7a3.6 3.6 0 0 1 0 7.2H7z"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="italic" title="斜体 Ctrl+I">
+      <svg viewBox="0 0 24 24"><path d="M15.5 4H9.5"/><path d="M14.5 20h-6"/><path d="M14.5 4 9.5 20"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="strike" title="删除线">
+      <svg viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M16.5 7c0-2-1.9-3.2-4.3-3.2C9.4 3.8 7.6 5 7.6 7c0 1.6 1.2 2.6 3 3.2"/><path d="M7.8 16.6c.4 2 2.2 3.1 4.6 3.1 2.6 0 4.4-1.2 4.4-3 0-.7-.2-1.2-.6-1.7"/></svg>
+    </button>
+
+    <div class="sep"></div>
+
+    <button class="tool-btn" data-cmd="ul" title="无序列表">
+      <svg viewBox="0 0 24 24"><path d="M9.5 6h10.5"/><path d="M9.5 12h10.5"/><path d="M9.5 18h10.5"/><circle cx="4.6" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="ol" title="有序列表">
+      <svg viewBox="0 0 24 24"><path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 5.2h1v3.6"/><path d="M3.6 17.4c0-.9.9-1.4 1.7-1.4s1.6.5 1.6 1.4c0 1.3-2.4 1.7-3.3 3.4h3.6"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="quote" title="引用">
+      <svg viewBox="0 0 24 24"><path d="M5 5v14"/><path d="M10 7.5h9.5"/><path d="M10 12h9.5"/><path d="M10 16.5h6.5"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="code" title="代码块">
+      <svg viewBox="0 0 24 24"><path d="m9 8.5-4 3.5 4 3.5"/><path d="m15 8.5 4 3.5-4 3.5"/></svg>
+    </button>
+
+    <div class="sep"></div>
+
+    <button class="tool-btn" data-cmd="link" title="插入链接 Ctrl+K">
+      <svg viewBox="0 0 24 24"><path d="M10.2 13.4a4.2 4.2 0 0 0 6 .3l2.4-2.4a4.2 4.2 0 0 0-6-6l-1.3 1.3"/><path d="M13.8 10.6a4.2 4.2 0 0 0-6-.3l-2.4 2.4a4.2 4.2 0 0 0 6 6l1.3-1.3"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="image" title="插入图片">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><circle cx="8.4" cy="9.8" r="1.5"/><path d="m20.4 16.4-4.9-4.9-6.3 7.2"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="table" title="插入表格">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 10h18"/><path d="M9.6 10v9.5"/><path d="M15 10v9.5"/></svg>
+    </button>
+    <button class="tool-btn" data-cmd="hr" title="分割线">
+      <svg viewBox="0 0 24 24"><path d="M4 11.5h16"/><path d="M8 17h8"/><path d="M9.5 6.5h5"/></svg>
+    </button>
+
+    <div class="spacer"></div>
+
+    <button class="tool-btn" id="btn-settings" title="设置 Ctrl+,">
+      <svg viewBox="0 0 24 24"><path d="M10.8 3.4a1.3 1.3 0 0 1 2.4 0l.3 1.1a1.3 1.3 0 0 0 1.9.8l1-.6a1.3 1.3 0 0 1 1.7 1.7l-.6 1a1.3 1.3 0 0 0 .8 1.9l1.1.3a1.3 1.3 0 0 1 0 2.4l-1.1.3a1.3 1.3 0 0 0-.8 1.9l.6 1a1.3 1.3 0 0 1-1.7 1.7l-1-.6a1.3 1.3 0 0 0-1.9.8l-.3 1.1a1.3 1.3 0 0 1-2.4 0l-.3-1.1a1.3 1.3 0 0 0-1.9-.8l-1 .6a1.3 1.3 0 0 1-1.7-1.7l.6-1a1.3 1.3 0 0 0-.8-1.9l-1.1-.3a1.3 1.3 0 0 1 0-2.4l1.1-.3a1.3 1.3 0 0 0 .8-1.9l-.6-1a1.3 1.3 0 0 1 1.7-1.7l1 .6a1.3 1.3 0 0 0 1.9-.8z"/><circle cx="12" cy="12" r="2.8"/></svg>
+    </button>
+    <button class="pill-btn" id="mode-btn" title="切换 所见即所得 / Markdown 源码 Ctrl+/">源码</button>
+    <button class="pill-btn primary" data-cmd="copyWeChat" title="复制为公众号富文本 Ctrl+Shift+C">复制到公众号</button>
+  </header>
+
+  <div id="body">
+    <aside id="sidebar">
+      <div id="sidebar-tabs">
+        <button class="side-tab is-on" data-tab="files">文件</button>
+        <button class="side-tab" data-tab="outline">大纲</button>
+        <div class="spacer"></div>
+        <button class="mini-btn" id="btn-new-group" title="新建分组">
+          <svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v4"/><path d="M10 13h4"/></svg>
+        </button>
+        <button class="mini-btn" id="btn-new-file" title="在文件夹中新建文档">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </button>
+        <button class="mini-btn" id="btn-choose-folder" title="选择文件夹">
+          <svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        </button>
+      </div>
+
+      <div id="panel-files" class="side-panel">
+        <div id="workspace-label">未选择文件夹</div>
+        <div id="file-tree"></div>
+      </div>
+
+      <div id="panel-outline" class="side-panel hidden">
+        <div id="outline-list"></div>
+      </div>
+    </aside>
+
+    <div id="canvas">
+      <div id="paper">
+        <input id="doc-title" type="text" spellcheck="false" placeholder="无标题文章">
+        <div class="title-rule"></div>
+        <div id="wysiwyg" contenteditable="true" spellcheck="true"
+             data-placeholder="开始写下今天…"></div>
+      </div>
+      <textarea id="source" spellcheck="false" placeholder="在这里直接书写 Markdown…"></textarea>
+    </div>
+  </div>
+
+  <footer id="statusbar">
+    <span id="status-name">未命名</span>
+    <span class="dot" id="status-dot"></span>
+    <span id="status-save">尚未保存</span>
+    <div class="spacer"></div>
+    <span id="status-block">正文</span>
+    <span id="status-mode">所见即所得</span>
+    <span id="status-count">0 字</span>
+  </footer>
+</div>
+
+<div id="toast"></div>
+
+<div id="modal-mask">
+  <div id="modal">
+    <h4 id="modal-title">插入链接</h4>
+    <input id="modal-input" type="text" spellcheck="false">
+    <div class="actions">
+      <button id="modal-cancel">取消</button>
+      <button id="modal-ok" class="confirm">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-mask">
+  <div id="settings-panel">
+    <header>
+      <h4>设置</h4>
+      <button id="settings-close" title="关闭">完成</button>
+    </header>
+    <div class="settings-body">
+      <section>
+        <h5>界面</h5>
+        <div class="setting-row">
+          <label>界面字体</label>
+          <select id="set-ui-font">
+            <option value="">系统默认</option>
+            <option value='"PingFang SC","Hiragino Sans GB",sans-serif'>苹方</option>
+            <option value='"Songti SC","STSong",serif'>宋体</option>
+            <option value='"Kaiti SC","STKaiti",serif'>楷体</option>
+            <option value='"Heiti SC","STHeiti",sans-serif'>黑体</option>
+            <option value='"SF Mono","JetBrains Mono",Menlo,monospace'>等宽</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>界面字号</label>
+          <select id="set-ui-size">
+            <option value="13">小</option>
+            <option value="14">中</option>
+            <option value="15">大</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>外观</label>
+          <select id="set-theme">
+            <option value="auto">跟随系统</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色（夜间模式）</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>状态栏显示文件扩展名</label>
+          <input type="checkbox" id="set-show-ext">
+        </div>
+      </section>
+
+      <section>
+        <h5>保存</h5>
+        <div class="setting-row">
+          <label>自动保存</label>
+          <input type="checkbox" id="set-autosave">
+        </div>
+        <div class="setting-row">
+          <label>自动保存间隔</label>
+          <span class="inline">
+            <input type="number" id="set-interval" min="1" max="60" step="1">
+            <span class="unit">分钟</span>
+          </span>
+        </div>
+        <div class="setting-row">
+          <label>保留 3 份备份（.bak1 / .bak2 / .bak3）</label>
+          <input type="checkbox" id="set-backup">
+        </div>
+        <p class="setting-hint">开启后每次保存前会把上一版轮转存为 .bak1，旧的依次顺延，最多保留 3 份。</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/turndown.js"></script>
+<script src="vendor/turndown-gfm.js"></script>
+<script src="app.js"></script>
+<script>
+// Electron 宿主：把主进程事件转成 window.MarkPad.<event>(payload)
+(function () {
+  if (!window.markpadHost) return;
+  window.markpadHost.subscribe(function (name, payload) {
+    var fn = window.MarkPad && window.MarkPad[name];
+    if (typeof fn === 'function') fn(payload || {});
+  });
+
+  // 右键统一交给宿主：先按落点判断菜单类型，再弹原生中文菜单
+  document.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    if (window.MarkPad && window.MarkPad.handleContextMenu) {
+      window.MarkPad.handleContextMenu(e.clientX, e.clientY);
+    }
+  }, true);
+})();
+</script>
+</body>
+</html>
