@@ -21,7 +21,7 @@ macOS 原生版见：[markpad-mac](https://github.com/CutePooky2015/markpad-mac)
 
 ## 下载
 
-在 [Releases](https://github.com/CutePooky2015/markpad-win/releases) 下载：
+在 [Gitee Releases](https://gitee.com/pookywu/markpad-win/releases) 或 [GitHub Releases](https://github.com/CutePooky2015/markpad-win/releases) 下载：
 
 - `MarkPad-Setup-<版本>.exe`：安装版
 - `MarkPad-<版本>-portable.exe`：免安装版
