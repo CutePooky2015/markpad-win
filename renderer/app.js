@@ -30,6 +30,7 @@
   const statusMode = document.getElementById('status-mode');
   const statusBlock = document.getElementById('status-block');
   const statusCount = document.getElementById('status-count');
+  const statusVersion = document.getElementById('status-version');
   const toastEl = document.getElementById('toast');
   const sidebarEl = document.getElementById('sidebar');
   const panelFiles = document.getElementById('panel-files');
@@ -683,41 +684,172 @@
    * 输入增强
    * ========================================================= */
 
-  function applyInputRules() {
-    const block = currentBlock();
-    if (!block || block.nodeName !== 'P') return;
-    const text = block.textContent;
-    if (!/^(\s*)$/.test(text.replace(/^(#{1,6}|>|[-*+]|\d+\.|```)\s?/, ''))) return;
+  /// 空文档里直接打字时，WebKit 会把文字放在 #wysiwyg 根下的裸文本节点里；
+  /// 先把相邻裸文本节点包进 <p>，后续规则才能拿到块级容器。
+  function wrapRootText() {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode || sel.anchorNode.nodeType !== 3) return;
+    const node = sel.anchorNode;
+    if (node.parentNode !== editor) return;
+    const offset = sel.anchorOffset;
+    const p = document.createElement('p');
+    let start = node;
+    while (start.previousSibling && start.previousSibling.nodeType === 3) start = start.previousSibling;
+    let end = node;
+    while (end.nextSibling && end.nextSibling.nodeType === 3) end = end.nextSibling;
+    editor.insertBefore(p, start);
+    let cur = start;
+    while (cur) {
+      const next = cur.nextSibling;
+      p.appendChild(cur);
+      if (cur === end) break;
+      cur = next;
+    }
+    const range = document.createRange();
+    range.setStart(node, Math.min(offset, node.length));
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
 
-    const headingMatch = text.match(/^(#{1,3})\s$/);
-    if (headingMatch) {
-      block.textContent = '';
-      placeCaret(block);
-      document.execCommand('formatBlock', false, '<h' + headingMatch[1].length + '>');
+  /// 光标所在的最外层编辑块（P / DIV 等直接子元素）
+  function topBlock() {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode) return null;
+    let el = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode;
+    while (el && el !== editor && el.parentNode !== editor) el = el.parentNode;
+    if (!el || el === editor) return null;
+    return el;
+  }
+
+  function focusEndOf(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    editor.focus();
+  }
+
+  function focusStartOf(node) {
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    editor.focus();
+  }
+
+  /// 转换后的空块里放一个 <br>，避免 WebKit 在空标题/空引用里继续输入时另起段落
+  function fillBlock(el, text) {
+    if (text) {
+      el.textContent = text;
+      focusEndOf(el);
+    } else {
+      el.innerHTML = '<br>';
+      focusStartOf(el);
+    }
+  }
+
+  function replaceBlock(block, newEl, focusEl) {
+    if (!block.parentNode) return;
+    block.parentNode.replaceChild(newEl, block);
+    if (focusEl) fillBlock(focusEl.el, focusEl.text);
+    else fillBlock(newEl, '');
+  }
+
+  /// 中文输入法下可能输入全角符号，匹配前统一成半角（长度不变，便于保留原文）
+  function normalizeRuleText(raw) {
+    return raw
+      .replace(/＃/g, '#')
+      .replace(/＞/g, '>')
+      .replace(/[－—–]/g, '-')
+      .replace(/＊/g, '*')
+      .replace(/＋/g, '+')
+      .replace(/[．。]/g, '.')
+      .replace(/[０-９]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+      });
+  }
+
+  function applyInputRules() {
+    if (state.mode !== 'wysiwyg') return;
+    wrapRootText();
+    const block = topBlock();
+    if (!block || !/^(P|DIV)$/.test(block.nodeName)) return;
+    const raw = block.textContent || '';
+    const text = normalizeRuleText(raw);
+    // 保留原始文本（只裁掉前缀），避免把标题里的全角字符也改掉
+    function restOf(match) {
+      const rest = match[match.length - 1] || '';
+      return raw.slice(raw.length - rest.length);
+    }
+
+    function contentOf(match) {
+      return restOf(match).replace(/^\s+/, '');
+    }
+
+    // 标题：# / ## / ### 后面可直接跟内容，也可先打空格
+    let match = text.match(/^(#{1,3})(.*)$/);
+    if (match) {
+      const rest = match[2];
+      // 还没输入内容、或可能继续打 ## / ### 时先等待
+      if (!rest || rest.charAt(0) === '#') return;
+      const h = document.createElement('h' + match[1].length);
+      replaceBlock(block, h, { el: h, text: contentOf(match) });
+      markDirty();
+      syncStyleSelect();
       return;
     }
-    if (text === '> ') {
-      block.textContent = '';
-      placeCaret(block);
-      document.execCommand('formatBlock', false, '<blockquote>');
+    // 引用：> 后面可直接跟内容
+    match = text.match(/^>(.*)$/);
+    if (match) {
+      if (!match[1]) return;
+      const quote = document.createElement('blockquote');
+      const p = document.createElement('p');
+      quote.appendChild(p);
+      replaceBlock(block, quote, { el: p, text: contentOf(match) });
+      markDirty();
+      syncStyleSelect();
       return;
     }
-    if (text === '- ' || text === '* ') {
-      block.textContent = '';
-      placeCaret(block);
-      document.execCommand('insertUnorderedList');
+    // 无序列表：- / * / + 后面可直接跟内容
+    match = text.match(/^[-*+](.*)$/);
+    if (match) {
+      if (!match[1]) return;
+      const ul = document.createElement('ul');
+      const li = document.createElement('li');
+      ul.appendChild(li);
+      replaceBlock(block, ul, { el: li, text: contentOf(match) });
+      markDirty();
+      syncStyleSelect();
       return;
     }
-    if (/^\d+\.\s$/.test(text)) {
-      block.textContent = '';
-      placeCaret(block);
-      document.execCommand('insertOrderedList');
+    // 有序列表：1. / 2. ... 后面可直接跟内容
+    match = text.match(/^(\d+)[.、](.*)$/);
+    if (match) {
+      if (!match[2]) return;
+      const ol = document.createElement('ol');
+      if (match[1] !== '1') ol.setAttribute('start', match[1]);
+      const li = document.createElement('li');
+      ol.appendChild(li);
+      replaceBlock(block, ol, { el: li, text: contentOf(match) });
+      markDirty();
+      syncStyleSelect();
       return;
     }
-    if (text === '```' || text === '``` ') {
-      block.textContent = '';
-      placeCaret(block);
-      document.execCommand('formatBlock', false, '<pre>');
+    // 代码块：输入 ``` 或 ```lang 即转换
+    match = text.match(/^```([A-Za-z0-9_+-]*)\s?$/);
+    if (match) {
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      if (match[1]) code.className = 'language-' + match[1];
+      pre.appendChild(code);
+      replaceBlock(block, pre, { el: code, text: '' });
+      markDirty();
+      syncStyleSelect();
       return;
     }
   }
@@ -1093,8 +1225,12 @@
   });
 
   editor.addEventListener('input', function (e) {
-    if (e.inputType === 'insertText') applyInputRules();
+    if (!e.isComposing) applyInputRules();
     markDirty();
+  });
+
+  editor.addEventListener('compositionend', function () {
+    applyInputRules();
   });
 
   editor.addEventListener('keydown', function (e) {
@@ -1318,7 +1454,12 @@
     } else if (element === source) {
       source.focus();
     } else if (element === editor || editor.contains(element) || element === paper || element === canvas) {
-      placeCaretAtPoint(x, y);
+      // 保留用户已拖选的文字选区：仅当选区为空/折叠时才把光标落到右键位置
+      const sel = window.getSelection();
+      const hasSelection = sel && sel.rangeCount > 0 && !sel.isCollapsed
+        && editor.contains(sel.anchorNode || null)
+        && editor.contains(sel.focusNode || null);
+      if (!hasSelection) placeCaretAtPoint(x, y);
       postContextMenu('editor', { clientX: x, clientY: y });
     }
   }
@@ -1556,7 +1697,10 @@
       const index = Math.max(state.path.lastIndexOf('/'), state.path.lastIndexOf('\\'));
       if (index > tree.workspace.path.length) dir = state.path.slice(0, index);
     }
-    post('createFile', { dir: dir });
+    showModal('新建笔记', '未命名', function (name) {
+      if (!name) return;
+      post('createFile', { dir: dir, name: name });
+    });
   }
 
   function createGroupHere() {
@@ -1669,8 +1813,9 @@
       renderOutline();
     },
 
-    newDocument: function () {
-      state.name = '未命名';
+    newDocument: function (payload) {
+      payload = payload || {};
+      state.name = payload.name || '未命名';
       state.path = null;
       state.saved = false;
       state.dirty = false;
@@ -1715,7 +1860,11 @@
       if (payload && payload.text) showToast(payload.text);
     },
 
-    hostInfo: function () {},
+    hostInfo: function (payload) {
+      if (!statusVersion) return;
+      const version = payload && payload.version ? payload.version : '';
+      statusVersion.textContent = version ? '版本号：' + version : '';
+    },
 
     serialize: function () { return serialize(); },
     plainText: function () { return plainText(); },
@@ -1741,6 +1890,14 @@
       showModal('新建子分组', '新分组', function (name) {
         if (!name) return;
         post('createFolder', { dir: payload.dir, name: name });
+      });
+    },
+
+    promptCreateFile: function (payload) {
+      payload = payload || {};
+      showModal('新建笔记', '未命名', function (name) {
+        if (!name) return;
+        post('createFile', { dir: payload.dir || '', name: name });
       });
     },
 

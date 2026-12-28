@@ -83,9 +83,9 @@ function requestMarkdown() {
     .catch(function () { return ''; });
 }
 
-function updateTitle() {
+function updateTitle(displayName) {
   if (!win || win.isDestroyed()) return;
-  const name = currentFile ? path.basename(currentFile) : '未命名';
+  const name = displayName || (currentFile ? path.basename(currentFile) : '未命名');
   win.setTitle(name + ' — MarkPad');
 }
 
@@ -318,11 +318,18 @@ async function startNewDocument() {
     const saved = await performSave(true);
     if (!saved) return;
   }
+  // 新建后先进入命名界面；有工作区时直接在该目录落盘
+  send('promptCreateFile', { dir: workspacePath || '' });
+}
+
+function startNewUntitled(name) {
+  const base = String(name || '').trim() || '未命名';
+  const finalName = /\.md$/i.test(base) ? base : base + '.md';
   currentFile = null;
   dirty = false;
-  updateTitle();
+  updateTitle(finalName);
   if (win && !win.isDestroyed()) win.setDocumentEdited(false);
-  send('newDocument');
+  send('newDocument', { name: finalName });
 }
 
 async function exportHTML() {
@@ -425,17 +432,35 @@ function uniqueName(dir, base, ext) {
   return candidate;
 }
 
-async function createFile(dir) {
-  let targetDir = dir;
+async function createFile(dir, name) {
+  const rawName = String(name || '').trim();
+  let targetDir = dir || workspacePath;
+  if (!targetDir) {
+    if (!rawName) {
+      send('promptCreateFile', { dir: '' });
+      return;
+    }
+    startNewUntitled(rawName);
+    return;
+  }
   try {
     if (!fs.statSync(targetDir).isDirectory()) targetDir = path.dirname(targetDir);
   } catch (err) {
     targetDir = workspacePath || app.getPath('documents');
   }
+  if (!rawName) {
+    // 未带名称时先让网页弹出命名输入框
+    send('promptCreateFile', { dir: targetDir });
+    return;
+  }
   try {
     fs.mkdirSync(targetDir, { recursive: true });
-    const name = uniqueName(targetDir, '未命名', '.md');
-    const full = path.join(targetDir, name);
+    let fileName = /\.md$/i.test(rawName) ? rawName : rawName + '.md';
+    if (fs.existsSync(path.join(targetDir, fileName))) {
+      const base = fileName.replace(/\.md$/i, '');
+      fileName = uniqueName(targetDir, base, '.md');
+    }
+    const full = path.join(targetDir, fileName);
     fs.writeFileSync(full, '', 'utf8');
     await flushCurrent();
     currentFile = full;
@@ -443,7 +468,7 @@ async function createFile(dir) {
     updateTitle();
     sendWorkspace();
     send('openDocument', {
-      name: name,
+      name: fileName,
       path: full,
       content: '',
       format: 'markdown',
@@ -466,6 +491,20 @@ async function createFolder(dir, name) {
   }
 }
 
+/// 跟随主文件一起重命名/移动配套的 .bak1 / .bak2 / .bak3 备份
+async function moveBackups(oldPath, newPath, isDir) {
+  if (isDir) return;
+  for (let index = 1; index <= 3; index += 1) {
+    const oldBak = oldPath + '.bak' + index;
+    const newBak = newPath + '.bak' + index;
+    try {
+      if (!fs.existsSync(oldBak)) continue;
+      if (fs.existsSync(newBak)) await fsp.rm(newBak, { force: true });
+      await fsp.rename(oldBak, newBak);
+    } catch (err) { /* 忽略单个备份迁移失败 */ }
+  }
+}
+
 async function renamePath(target, value, isDir) {
   try {
     let name = String(value).trim();
@@ -479,6 +518,7 @@ async function renamePath(target, value, isDir) {
     }
     const wasCurrent = currentFile === target;
     await fsp.rename(target, dest);
+    await moveBackups(target, dest, isDir);
     if (wasCurrent) {
       currentFile = dest;
       updateTitle();
@@ -513,7 +553,9 @@ async function moveInto(from, toDir) {
     }
     const wasCurrent = currentFile === from;
     if (wasCurrent) await flushCurrent();
+    const isDir = fs.statSync(from).isDirectory();
     await fsp.rename(from, dest);
+    await moveBackups(from, dest, isDir);
     if (wasCurrent) {
       currentFile = dest;
       updateTitle();
@@ -796,6 +838,7 @@ function handleCommand(body) {
   switch (cmd) {
     case 'ready':
       pageReady = true;
+      send('hostInfo', { version: app.getVersion().replace(/\.0$/, '') });
       restoreWorkspace();
       if (pendingOpen) {
         const target = pendingOpen;
@@ -838,7 +881,7 @@ function handleCommand(body) {
       if (body.path) flushCurrent().then(function () { openURL(body.path); });
       break;
     case 'createFile':
-      createFile(body.dir || workspacePath);
+      createFile(body.dir || workspacePath, body.name);
       break;
     case 'createFolder':
       if (body.dir && body.name) createFolder(body.dir, body.name);

@@ -1,7 +1,7 @@
 {
   "name": "markpad",
   "productName": "MarkPad",
-  "version": "0.1.0",
+  "version": "0.22.0",
   "description": "轻量 Markdown 编辑器：所见即所得、分组文件树、公众号富文本复制",
   "main": "main.js",
   "author": "CutePooky2015",
